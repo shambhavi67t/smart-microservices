@@ -12,9 +12,9 @@ public class DriverController {
 
     private final DriverService driverService;
 
-    @PostMapping("/assign")
-    public Long assignDriver(@RequestBody OrderPlacedEvent orderPlacedEvent){
-        return driverService.assignDriver(orderPlacedEvent);
-    }
+//    @PostMapping("/assign")
+//    public Long assignDriver(@RequestBody OrderPlacedEvent orderPlacedEvent){
+//        return driverService.assignDriver(orderPlacedEvent);
+//    }
 
 }

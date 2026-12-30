@@ -17,10 +17,12 @@
         <module>order-service</module>
 	    <module>driver-service</module>
 	    <module>simulation-service</module>
+	    <module>eureka-server</module>
 	</modules>
 
 	<properties>
 		<java.version>17</java.version>
+		<spring-cloud.version>2026.0.1</spring-cloud.version>
 	</properties>
 
 	<dependencies>
@@ -41,6 +43,18 @@
 		</dependency>
 
 	</dependencies>
+
+	<dependencyManagement>
+		<dependencies>
+			<dependency>
+				<groupId>org.springframework.cloud</groupId>
+				<artifactId>spring-cloud-dependencies</artifactId>
+				<version>${spring-cloud.version}</version>
+				<type>pom</type>
+				<scope>import</scope>
+			</dependency>
+		</dependencies>
+	</dependencyManagement>
 
 	<build>
 		<plugins>

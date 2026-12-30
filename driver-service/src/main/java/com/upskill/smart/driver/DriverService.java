@@ -2,19 +2,24 @@ package com.upskill.smart.driver;
 
 import com.upskill.smart.driver.dto.OrderPlacedEvent;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.kafka.annotation.KafkaListener;
 import org.springframework.stereotype.Service;
 
 import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class DriverService {
 
     private final DriverRepository driverRepository;
 
+    @KafkaListener(topics = "order-events")
     public Long assignDriver(OrderPlacedEvent orderPlacedEvent) {
+        log.info("Order Placed Event Received for Order : "+orderPlacedEvent.getOrderId());
         Optional<Driver> optionalDriver = findNearestAvailableDriver(orderPlacedEvent.getPickupLatitude(), orderPlacedEvent.getPickupLongitude());
 
         Driver driver = optionalDriver.orElseThrow(() -> new RuntimeException("No available driver found"));

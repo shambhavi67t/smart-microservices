@@ -14,6 +14,8 @@ public class OrderService {
 
     private final WebClient.Builder webClientBuilder;
 
+    private final OrderEventProducer orderEventProducer;
+
     public Order createOrder(CreateOrderRequest request) {
         Order order = new Order();
         order.setPickupAddress(request.getPickupLocation());
@@ -25,30 +27,34 @@ public class OrderService {
         order.setStatus(OrderStatus.CREATED);
         Order savedOrder = orderRepository.save(order);
         System.out.println("com.upskill.smart.order.Order Saved");
-        //sendOrderPlacedEvent(savedOrder);
-        processOrderAssignment(savedOrder);
+        sendOrderPlacedEvent(savedOrder);
+        //processOrderAssignment(savedOrder);
 
 
         return savedOrder;
     }
 
-    private void processOrderAssignment(Order order) {
-        System.out.println("processOrderAssignment");
-
-        WebClient client = webClientBuilder.build();
-
-        Long driverId = client.post()
-                .uri("http://localhost:8082/drivers" + "/assign")
-                .bodyValue(new OrderPlacedEvent(order.getId(),order.getPickupLat(), order.getPickupLng()))
-                .retrieve()
-                .bodyToMono(Long.class)
-                .block(); // makes it behave like RestTemplate
-
-        order.setDriverId(driverId);
-        order.setStatus(OrderStatus.ASSIGNED);
-        orderRepository.save(order);
-        System.out.println("2");
+    private void sendOrderPlacedEvent(Order savedOrder){
+        orderEventProducer.sendOrderPlacedEvent(savedOrder);
     }
+
+//    private void processOrderAssignment(Order order) {
+//        System.out.println("processOrderAssignment");
+//
+//        WebClient client = webClientBuilder.build();
+//
+//        Long driverId = client.post()
+//                .uri("http://localhost:8082/drivers" + "/assign")
+//                .bodyValue(new OrderPlacedEvent(order.getId(),order.getPickupLat(), order.getPickupLng()))
+//                .retrieve()
+//                .bodyToMono(Long.class)
+//                .block(); // makes it behave like RestTemplate
+//
+//        order.setDriverId(driverId);
+//        order.setStatus(OrderStatus.ASSIGNED);
+//        orderRepository.save(order);
+//        System.out.println("2");
+//    }
 
 
     // //////////////////////////////////////////////////////////////////////////////////////////////
