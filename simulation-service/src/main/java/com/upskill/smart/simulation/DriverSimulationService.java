@@ -1,7 +1,7 @@
 package com.upskill.smart.simulation;
 
-import com.upskill.smart.simulation.dto.DriverSimulationRequest;
-import com.upskill.smart.simulation.dto.UpdateDriverLocationRequest;
+import com.upskill.smart.kafka.events.DriverSimulationRequest;
+import com.upskill.smart.kafka.events.UpdateDriverLocationRequest;
 import lombok.RequiredArgsConstructor;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
@@ -11,16 +11,18 @@ import org.springframework.web.reactive.function.client.WebClient;
 @RequiredArgsConstructor
 public class DriverSimulationService {
 
+    private final WebClient.Builder webClientBuilder;
+
     @Async
     public void simulateDriverMovement(DriverSimulationRequest req) {
 
         double step = 0.001;
 
-        double newLat = req.getStartLat();
-        double newLng = req.getStartLng();
+        double newLat = req.startLat();
+        double newLng = req.startLng();
 
-        double targetLat = req.getDestinationLat();
-        double targetLng = req.getDestinationLng();
+        double targetLat = req.destinationLat();
+        double targetLng = req.destinationLng();
 
         while (!isNear(newLat, newLng, targetLat, targetLng)) {
 
@@ -39,7 +41,7 @@ public class DriverSimulationService {
 
             System.out.println(newLat + "," + newLng);
 
-            //updateDriverLocation(req.getDriverId(), newLat, newLng);
+            updateDriverLocation(req.driverId(), newLat, newLng);
 
 //            try {
 //                Thread.sleep(1000);
@@ -50,8 +52,8 @@ public class DriverSimulationService {
 
         System.out.println("🚗 Driver reached destination");
 
-//        updateOrderStatus(req.getOrderId());
-//        updateAvailability(req.getDriverId(), true);
+        updateOrderStatus(req.orderId());
+        updateAvailability(req.driverId(), true);
     }
 
     private boolean isNear(double lat1, double lng1, double lat2, double lng2) {
@@ -62,10 +64,10 @@ public class DriverSimulationService {
 
     public void updateDriverLocation(Long driverId, Double lat, Double lng) {
 
-        WebClient client = WebClient.create("http://localhost:8082/drivers");
+        WebClient client = webClientBuilder.build();
 
-        client.post()
-                .uri("/location")
+        client.patch()
+                .uri("http://driver-service/drivers" + "/location")
                 .bodyValue(new UpdateDriverLocationRequest(driverId, lat, lng))
                 .retrieve()
                 .bodyToMono(Void.class)
@@ -73,23 +75,30 @@ public class DriverSimulationService {
     }
 
     private void updateOrderStatus(Long orderId) {
-        WebClient client = WebClient.create("http://localhost:8081/orders");
+
+        WebClient client = webClientBuilder.build();
+
         client.patch()
-                .uri("/{id}/deliver", orderId)
+                .uri("http://order-service/orders"+"/{id}/deliver", orderId)
                 .retrieve()
-                .bodyToMono(Void.class);
+                .bodyToMono(Void.class)
+                .subscribe();
     }
 
     public void updateAvailability(Long driverId, boolean isAvailable) {
 
-        WebClient client = WebClient.create("http://localhost:8082/drivers");
+        WebClient client = webClientBuilder.build();
 
-        client.post()
-                .uri(uriBuilder -> uriBuilder
-                        .path("/availability")
-                        .queryParam("driverId", driverId)
-                        .queryParam("isAvailable", isAvailable)
-                        .build())
-                .retrieve();
+        client.patch()
+                .uri(uriBuilder ->
+                        uriBuilder
+                                .scheme("http")
+                                .host("driver-service")
+                                .path("/drivers/{driverId}/availability")
+                                .queryParam("isAvailable", isAvailable)
+                                .build(driverId))
+                .retrieve()
+                .bodyToMono(Void.class)
+                .subscribe();
     }
 }

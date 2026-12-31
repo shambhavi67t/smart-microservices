@@ -1,6 +1,6 @@
 package com.upskill.smart.simulation;
 
-import com.upskill.smart.simulation.dto.DriverSimulationRequest;
+import com.upskill.smart.kafka.events.DriverSimulationRequest;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PostMapping;

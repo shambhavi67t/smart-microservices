@@ -1,13 +1,18 @@
 package com.upskill.smart.order;
 
-import com.upskill.smart.order.dto.DriverSimulationRequest;
-import com.upskill.smart.order.dto.OrderPlacedEvent;
+import com.upskill.smart.kafka.events.DriverAssignedEvent;
+import com.upskill.smart.kafka.events.DriverSimulationRequest;
+import com.upskill.smart.kafka.events.OrderPickedUpEvent;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.kafka.annotation.KafkaListener;
 import org.springframework.stereotype.Service;
 import org.springframework.web.reactive.function.client.WebClient;
 
+@Slf4j
 @Service
 @RequiredArgsConstructor
+
 public class OrderService {
 
     private final OrderRepository orderRepository;
@@ -38,24 +43,18 @@ public class OrderService {
         orderEventProducer.sendOrderPlacedEvent(savedOrder);
     }
 
-//    private void processOrderAssignment(Order order) {
-//        System.out.println("processOrderAssignment");
-//
-//        WebClient client = webClientBuilder.build();
-//
-//        Long driverId = client.post()
-//                .uri("http://localhost:8082/drivers" + "/assign")
-//                .bodyValue(new OrderPlacedEvent(order.getId(),order.getPickupLat(), order.getPickupLng()))
-//                .retrieve()
-//                .bodyToMono(Long.class)
-//                .block(); // makes it behave like RestTemplate
-//
-//        order.setDriverId(driverId);
-//        order.setStatus(OrderStatus.ASSIGNED);
-//        orderRepository.save(order);
-//        System.out.println("2");
-//    }
+    @KafkaListener(topics = "driver-events")
+    public void processOrderPickup(DriverAssignedEvent driverAssignedEvent) {
+        log.info("Driver Assigned Event Received for Order : " + driverAssignedEvent.orderId() + " - Driver Assigned : " + driverAssignedEvent.driverId());
+        Long orderId = driverAssignedEvent.orderId();
+        Long driverId = driverAssignedEvent.driverId();
 
+        Order order = orderRepository.findById(orderId).orElseThrow(() -> new RuntimeException("Order not found"));
+
+        order.setDriverId(driverId);
+        order.setStatus(OrderStatus.ASSIGNED);
+        orderRepository.save(order);
+    }
 
     // //////////////////////////////////////////////////////////////////////////////////////////////
     //APIs for Simulating Order Picked up and Order delivered Behaviour
@@ -70,10 +69,16 @@ public class OrderService {
     }
 
     private void handlePostPickup(Order order) {
+
+        orderEventProducer.sendOrderPickedUpEvent(new OrderPickedUpEvent(order.getId(),
+                order.getDriverId(),
+                order.getPickupLat(), order.getPickupLng(),
+                order.getDropLat(), order.getDropLng()));
+
         System.out.println("Start Simulation for order: " + order.getId());
         WebClient client = webClientBuilder.build();
         client.post()
-                .uri("http://localhost:8083/simulation" + "/driver/start")
+                .uri("http://simulation-service/simulation" + "/driver/start")
                 .bodyValue(new DriverSimulationRequest(
                         order.getId(),
                         order.getDriverId(),
